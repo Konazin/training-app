@@ -9,8 +9,21 @@ permissions:
 
 jobs:
   backend:
-    continue-on-error: true
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: training_smoke
+          POSTGRES_USER: training_smoke
+          POSTGRES_PASSWORD: training-smoke-password
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U training_smoke -d training_smoke"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
     defaults:
       run:
         working-directory: backend
@@ -21,8 +34,10 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
-      - run: mvn test
-      - run: mvn package -DskipTests
+      - name: Test and package backend
+        run: mvn -B clean verify
+      - name: Smoke-test the production JAR on PostgreSQL
+        run: bash scripts/smoke-postgres.sh
 
   local-mobile:
     runs-on: ubuntu-latest
