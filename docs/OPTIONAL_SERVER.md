@@ -16,6 +16,33 @@ mvn spring-boot:run
 A API fica em `http://localhost:8080/api`. O perfil `dev` usa H2 persistente em
 `backend/data`; `test` usa H2 em memória; `prod` usa PostgreSQL e Flyway.
 
+## Smoke test com PostgreSQL
+
+O CI do backend monta o JAR, inicia o perfil `prod` localmente e aplica as
+migrações Flyway existentes a um PostgreSQL 17 descartável. O teste confere
+`/api/health`, a exigência de token e a escrita e leitura de um plano semanal
+com um exercício sintético. Se falhar, o job do backend falha. Nada é publicado
+nem muda na execução offline do app.
+
+Para repetir a partir da raiz, use JDK 21, Maven 3.9+, Docker ativo, Bash, curl e jq:
+
+```bash
+(
+  set -e
+  pg=$(docker run --rm -d -p 127.0.0.1:55432:5432 \
+    -e POSTGRES_DB=training_smoke -e POSTGRES_USER=training_smoke \
+    -e POSTGRES_PASSWORD=training-smoke-password postgres:17-alpine)
+  trap 'docker stop "$pg" >/dev/null' EXIT
+  (cd backend && mvn -B clean verify)
+  # O script encerra o backend ao terminar e mostra seu log se houver falha.
+  bash backend/scripts/smoke-postgres.sh
+)
+```
+
+Use somente um banco descartável e vazio. Se a porta da API já estiver em uso,
+defina `SMOKE_HTTP_PORT`; se publicar o PostgreSQL em outra porta, ajuste
+`SMOKE_POSTGRES_PORT` para a mesma porta. Os valores acima são apenas para testes.
+
 ## Web de debug
 
 ```bash
